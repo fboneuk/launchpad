@@ -10,7 +10,9 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.js",
-    "package": "npm run build && electron-builder"
+    "package": "npm run build && electron-builder",
+    "package:local": "npm run package && ./scripts/sign-local.sh",
+    "sign:local": "./scripts/sign-local.sh"
   },
   "dependencies": {
     "clsx": "^2.1.1",
@@ -48,9 +50,18 @@
     "mac": {
       "category": "public.app-category.utilities",
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "gatekeeperAssess": false,
       "extendInfo": {
         "LSUIElement": false,
         "NSDesktopFolderUsageDescription": "Launchpad lists the applications installed on this Mac."

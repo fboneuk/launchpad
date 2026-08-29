@@ -80,6 +80,63 @@ npm run dev      # Vite + Electron
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Scanner and search unit tests |
 | `npm run package` | Build a distributable via electron-builder |
+| `npm run package:local` | Package, then ad-hoc sign so it opens locally |
+| `npm run sign:local` | Ad-hoc sign an existing .app (fixes "damaged") |
+
+## "…is damaged and can't be opened. You should move it to the Bin."
+
+This is macOS refusing a locally-built app. The wording is misleading — the
+bundle is almost never corrupt. It means Gatekeeper found no signature it
+trusts, usually one of:
+
+- the app still carries `com.apple.quarantine` from being downloaded or copied;
+- it is unsigned, and on Apple Silicon an unsigned binary cannot launch at all;
+- it *is* signed, but the seal is stale because a nested helper changed after
+  the outer bundle was signed.
+
+Fix a build you already have:
+
+```bash
+npm run sign:local -- /path/to/Launchpad.app
+```
+
+or by hand:
+
+```bash
+xattr -dr com.apple.quarantine /path/to/Launchpad.app
+codesign --force --deep --sign - /path/to/Launchpad.app
+```
+
+`scripts/sign-local.sh` does this more carefully than `--deep` does: it signs
+nested code **inner-most first**, because signing a container before its
+contents invalidates the outer seal as soon as each inner signature is
+written — a common way to end up with a signature that verifies as broken.
+
+To stop it happening at all, build with:
+
+```bash
+npm run package:local
+```
+
+which packages and then ad-hoc signs in one step.
+
+### Ad-hoc is enough to run, not to ship
+
+An ad-hoc signature (`--sign -`) satisfies the loader on the machine that made
+it. `spctl` will still reject it, and so will any other Mac. For distribution
+you need a Developer ID certificate and notarisation:
+
+```bash
+export APPLE_ID="you@example.com"
+export APPLE_APP_SPECIFIC_PASSWORD="xxxx-xxxx-xxxx-xxxx"
+export APPLE_TEAM_ID="XXXXXXXXXX"
+npm run package        # electron-builder signs and notarises when these are set
+```
+
+The `mac.hardenedRuntime` and entitlements in `package.json` exist for that
+path — notarisation requires the hardened runtime, and Electron requires the
+three JIT entitlements in `build/entitlements.mac.plist` or it crashes on
+launch under it.
 
 ## Making your own apps searchable
 
